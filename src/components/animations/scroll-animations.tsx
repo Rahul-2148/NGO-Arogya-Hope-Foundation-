@@ -131,7 +131,12 @@ export function ScrollTriggerAnimation({
 
     Object.entries(animation).forEach(([k, v]) => {
       const value = v as Record<string, unknown> | unknown
-      if (typeof value === "object" && value !== null && "from" in value) {
+      if (
+        typeof value === "object" &&
+        value !== null &&
+        "from" in value &&
+        "to" in value
+      ) {
         animationFrom[k] = (value as { from: unknown }).from
         animationTo[k] = (value as { to: unknown }).to
       } else {

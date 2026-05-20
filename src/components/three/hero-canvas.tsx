@@ -85,14 +85,11 @@ export function HeroCanvas() {
     const initialPositions = new Float32Array(positionAttribute.array as ArrayLike<number>)
 
     // Animation loop
-    let animationId: number
-    const timer = new THREE.Timer()
-    timer.connect(document)
+    let animationId = 0
 
-    const animate = (timestamp: number) => {
+    const animate = (timestamp?: number) => {
       animationId = requestAnimationFrame(animate)
-      timer.update(timestamp)
-      const time = timer.getElapsed()
+      const time = (timestamp ?? performance.now()) / 1000 // seconds
 
       // Rotate particles
       particles.rotation.x = time * 0.028
@@ -115,7 +112,8 @@ export function HeroCanvas() {
       renderer.render(scene, camera)
     }
 
-    animate()
+    // Start the loop
+    animationId = requestAnimationFrame(animate)
 
     // Handle resize
     const handleResize = () => {
@@ -147,7 +145,6 @@ export function HeroCanvas() {
       window.removeEventListener("resize", handleResize)
       window.removeEventListener("mousemove", handleMouseMove)
       cancelAnimationFrame(animationId)
-      timer.dispose()
       renderer.dispose()
       geometry.dispose()
       material.dispose()

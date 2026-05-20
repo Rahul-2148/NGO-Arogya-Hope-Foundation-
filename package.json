@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
+  "author": "Rahul Raj",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

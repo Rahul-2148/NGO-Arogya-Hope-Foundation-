@@ -158,11 +158,12 @@ export function NgoHome() {
       // Enhanced glow pulse animation
       gsap.to(".surface-card-glow", {
         duration: 3,
-        boxShadow: [
+        // cast to any to satisfy GSAP's keyframe-like array usage in TS
+        boxShadow: ([
           "0 0 20px rgba(193, 154, 95, 0.2), 0 8px 32px rgba(193, 154, 95, 0.1)",
           "0 0 40px rgba(193, 154, 95, 0.4), 0 8px 32px rgba(193, 154, 95, 0.2)",
           "0 0 20px rgba(193, 154, 95, 0.2), 0 8px 32px rgba(193, 154, 95, 0.1)",
-        ],
+        ] as unknown) as any,
         repeat: -1,
       })
 

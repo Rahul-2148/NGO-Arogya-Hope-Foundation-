@@ -78,6 +78,8 @@ export function RecentDonors() {
   useEffect(() => {
     // Simulate new donors coming in
     const interval = setInterval(() => {
+      if (document.hidden) return
+
       const names = ["Rohan", "Divya", "Anil", "Maya", "Suresh", "Meera", "Karan", "Sneha"]
       const campaigns = ["Education Fund", "Health Camp", "Relief Fund", "Livelihood", "Disaster Aid"]
       const randomName = names[Math.floor(Math.random() * names.length)]
@@ -100,7 +102,7 @@ export function RecentDonors() {
       }
 
       setDonors((prev) => [newDonor, ...prev.slice(0, 5)])
-    }, 8000)
+    }, 10000)
 
     return () => clearInterval(interval)
   }, [])

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useRef } from "react"
 
 interface AnimatedCounterProps {
   value: number
@@ -11,37 +11,62 @@ interface AnimatedCounterProps {
 
 export function AnimatedCounter({
   value,
-  durationMs = 1800,
+  durationMs = 1500,
   prefix = "",
   suffix = "",
 }: AnimatedCounterProps) {
-  const [display, setDisplay] = useState(0)
+  const spanRef = useRef<HTMLSpanElement>(null)
+  const animatedRef = useRef(false)
 
   useEffect(() => {
-    let frame = 0
-    const totalFrames = Math.max(24, Math.floor(durationMs / 16))
+    const el = spanRef.current
+    if (!el || animatedRef.current) return
 
-    const tick = () => {
-      frame += 1
-      const progress = frame / totalFrames
+    let animationFrameId = 0
+    let startTime = 0
+
+    const updateCounter = (currentTime: number) => {
+      if (!startTime) startTime = currentTime
+      const elapsed = currentTime - startTime
+      const progress = Math.min(elapsed / durationMs, 1)
+
+      // Cubic ease-out
       const eased = 1 - Math.pow(1 - progress, 3)
-      setDisplay(Math.round(value * eased))
-      if (frame < totalFrames) {
-        requestAnimationFrame(tick)
+      const currentVal = Math.round(value * eased)
+
+      if (el) {
+        el.textContent = `${prefix}${currentVal.toLocaleString("en-IN")}${suffix}`
+      }
+
+      if (progress < 1) {
+        animationFrameId = requestAnimationFrame(updateCounter)
+      } else {
+        animatedRef.current = true
       }
     }
 
-    const raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [durationMs, value])
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const [entry] = entries
+        if (entry.isIntersecting && !animatedRef.current) {
+          animationFrameId = requestAnimationFrame(updateCounter)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.2 }
+    )
 
-  const formatted = useMemo(() => display.toLocaleString("en-IN"), [display])
+    observer.observe(el)
+
+    return () => {
+      if (animationFrameId) cancelAnimationFrame(animationFrameId)
+      observer.disconnect()
+    }
+  }, [durationMs, prefix, suffix, value])
 
   return (
-    <span>
-      {prefix}
-      {formatted}
-      {suffix}
+    <span ref={spanRef}>
+      {prefix}0{suffix}
     </span>
   )
 }

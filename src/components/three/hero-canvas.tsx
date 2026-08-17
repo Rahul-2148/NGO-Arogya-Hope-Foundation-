@@ -1,67 +1,67 @@
 "use client"
 
 import { useEffect, useRef } from "react"
-import gsap from "gsap"
 import * as THREE from "three"
 
 export function HeroCanvas() {
   const containerRef = useRef<HTMLDivElement>(null)
-  const sceneRef = useRef<THREE.Scene | null>(null)
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
-  const particlesRef = useRef<THREE.Points | null>(null)
 
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
+    let animationId = 0
+    let isVisible = true
+    let isTabActive = !document.hidden
+
     // Scene setup
     const scene = new THREE.Scene()
-    sceneRef.current = scene
 
     const camera = new THREE.PerspectiveCamera(
-      75,
-      container.clientWidth / container.clientHeight,
+      70,
+      container.clientWidth / Math.max(container.clientHeight, 1),
       0.1,
       1000
     )
-    camera.position.z = 50
+    camera.position.z = 45
 
     const renderer = new THREE.WebGLRenderer({
       alpha: true,
       antialias: true,
       powerPreference: "high-performance",
     })
-    rendererRef.current = renderer
+
+    // Cap pixel ratio to 1.75 for maximum sharpness while slashing GPU fillrate cost on 4K/retina
+    const dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio : 1, 1.75)
+    renderer.setPixelRatio(dpr)
     renderer.setSize(container.clientWidth, container.clientHeight)
-    renderer.setPixelRatio(window.devicePixelRatio)
     renderer.setClearColor(0x000000, 0)
     container.appendChild(renderer.domElement)
 
     // Create particle system
-    const particleCount = 200
+    const particleCount = 180
     const geometry = new THREE.BufferGeometry()
     const positions = new Float32Array(particleCount * 3)
     const colors = new Float32Array(particleCount * 3)
 
-    // Generate random particles with golden-green gradient
+    // Pre-calculate natural 3D distribution
     for (let i = 0; i < particleCount * 3; i += 3) {
-      positions[i] = (Math.random() - 0.5) * 200
-      positions[i + 1] = (Math.random() - 0.5) * 200
-      positions[i + 2] = (Math.random() - 0.5) * 200
+      positions[i] = (Math.random() - 0.5) * 160
+      positions[i + 1] = (Math.random() - 0.5) * 120
+      positions[i + 2] = (Math.random() - 0.5) * 80
 
-      // Golden to green gradient
-      const iColor = i / 3
-      const ratio = iColor / particleCount
+      // Golden to Emerald green gradient
+      const ratio = (i / 3) / particleCount
       if (ratio < 0.5) {
-        // Golden
-        colors[i] = 0.76 + ratio // R
-        colors[i + 1] = 0.6 + ratio * 0.2 // G
-        colors[i + 2] = 0.37 // B
+        // Warm Gold
+        colors[i] = 0.82 + ratio * 0.2
+        colors[i + 1] = 0.65 + ratio * 0.15
+        colors[i + 2] = 0.35
       } else {
-        // Green
-        colors[i] = 0.29 + (1 - ratio) * 0.2 // R
-        colors[i + 1] = 0.87 - (ratio - 0.5) * 0.2 // G
-        colors[i + 2] = 0.47 // B
+        // Emerald Green
+        colors[i] = 0.25 + (1 - ratio) * 0.15
+        colors[i + 1] = 0.82 - (ratio - 0.5) * 0.15
+        colors[i + 2] = 0.45
       }
     }
 
@@ -69,93 +69,133 @@ export function HeroCanvas() {
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3))
 
     const material = new THREE.PointsMaterial({
-      size: 2,
+      size: 2.4,
       vertexColors: true,
       transparent: true,
-      opacity: 0.6,
+      opacity: 0.65,
       sizeAttenuation: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
     })
 
     const particles = new THREE.Points(geometry, material)
     scene.add(particles)
-    particlesRef.current = particles
 
-    // Store initial positions for animation
-    const positionAttribute = geometry.getAttribute("position") as THREE.BufferAttribute
-    const initialPositions = new Float32Array(positionAttribute.array as ArrayLike<number>)
+    // Smooth mouse parallax using lerp (zero GSAP overhead or memory garbage)
+    let mouseX = 0
+    let mouseY = 0
+    let targetRotationX = 0
+    let targetRotationY = 0
 
-    // Animation loop
-    let animationId = 0
+    const handleMouseMove = (e: MouseEvent) => {
+      const halfW = window.innerWidth * 0.5
+      const halfH = window.innerHeight * 0.5
+      mouseX = (e.clientX - halfW) / halfW
+      mouseY = (e.clientY - halfH) / halfH
+    }
+    window.addEventListener("mousemove", handleMouseMove, { passive: true })
 
-    const animate = (timestamp?: number) => {
-      animationId = requestAnimationFrame(animate)
-      const time = (timestamp ?? performance.now()) / 1000 // seconds
-
-      // Rotate particles
-      particles.rotation.x = time * 0.028
-      particles.rotation.y = time * 0.042
-      particles.rotation.z = time * 0.014
-
-      // Animate particle positions with sine wave
-      const pos = positionAttribute.array as Float32Array
-      for (let i = 0; i < particleCount * 3; i += 3) {
-        pos[i] = initialPositions[i] + Math.sin(time * 0.3 + i) * 7
-        pos[i + 1] = initialPositions[i + 1] + Math.cos(time * 0.4 + i) * 7
-        pos[i + 2] = initialPositions[i + 2] + Math.sin(time * 0.25 + i) * 4
+    // Animation Loop with 0 CPU array mutations
+    const animate = (timestamp: number) => {
+      if (!isVisible || !isTabActive) {
+        animationId = 0
+        return
       }
-      positionAttribute.needsUpdate = true
 
-      // Fade in/out opacity
-      const opacityValue = 0.5 + Math.sin(time * 0.5) * 0.2
-      material.opacity = opacityValue
+      const time = timestamp * 0.001
+
+      // Smooth lerp rotation towards mouse
+      targetRotationX += (mouseY * 0.35 - targetRotationX) * 0.05
+      targetRotationY += (mouseX * 0.35 - targetRotationY) * 0.05
+
+      // Constant gentle orbital rotation + mouse parallax
+      particles.rotation.x = time * 0.02 + targetRotationX
+      particles.rotation.y = time * 0.035 + targetRotationY
+      particles.rotation.z = Math.sin(time * 0.1) * 0.05
 
       renderer.render(scene, camera)
+      animationId = requestAnimationFrame(animate)
     }
 
-    // Start the loop
-    animationId = requestAnimationFrame(animate)
+    const startLoop = () => {
+      if (!animationId && isVisible && isTabActive) {
+        animationId = requestAnimationFrame(animate)
+      }
+    }
 
-    // Handle resize
+    const stopLoop = () => {
+      if (animationId) {
+        cancelAnimationFrame(animationId)
+        animationId = 0
+      }
+    }
+
+    // Start rendering
+    startLoop()
+
+    // Pause rendering when hero is scrolled out of viewport (0% GPU usage on rest of page)
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const [entry] = entries
+        isVisible = entry.isIntersecting
+        if (isVisible) {
+          startLoop()
+        } else {
+          stopLoop()
+        }
+      },
+      { threshold: 0.05 }
+    )
+    observer.observe(container)
+
+    // Pause when browser tab is inactive
+    const handleVisibilityChange = () => {
+      isTabActive = !document.hidden
+      if (isTabActive) {
+        startLoop()
+      } else {
+        stopLoop()
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+
+    // Throttled Resize handling
+    let resizeTimeout: ReturnType<typeof setTimeout>
     const handleResize = () => {
-      if (!containerRef.current) return
-      const width = containerRef.current.clientWidth
-      const height = containerRef.current.clientHeight
-      camera.aspect = width / height
-      camera.updateProjectionMatrix()
-      renderer.setSize(width, height)
+      clearTimeout(resizeTimeout)
+      resizeTimeout = setTimeout(() => {
+        if (!containerRef.current) return
+        const width = containerRef.current.clientWidth
+        const height = containerRef.current.clientHeight
+        camera.aspect = width / Math.max(height, 1)
+        camera.updateProjectionMatrix()
+        renderer.setSize(width, height)
+      }, 100)
     }
-
-    window.addEventListener("resize", handleResize)
-
-    // Handle mouse move for parallax
-    const handleMouseMove = (e: MouseEvent) => {
-      const x = (e.clientX / window.innerWidth) * 2 - 1
-      const y = -(e.clientY / window.innerHeight) * 2 + 1
-
-      gsap.to(particles.rotation, {
-        x: y * 0.7,
-        y: x * 0.7,
-        duration: 1,
-      })
-    }
-
-    window.addEventListener("mousemove", handleMouseMove)
+    window.addEventListener("resize", handleResize, { passive: true })
 
     return () => {
-      window.removeEventListener("resize", handleResize)
+      stopLoop()
       window.removeEventListener("mousemove", handleMouseMove)
-      cancelAnimationFrame(animationId)
-      renderer.dispose()
+      window.removeEventListener("resize", handleResize)
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+      clearTimeout(resizeTimeout)
+      observer.disconnect()
+
       geometry.dispose()
       material.dispose()
-      container.removeChild(renderer.domElement)
+      renderer.dispose()
+      if (renderer.domElement && container.contains(renderer.domElement)) {
+        container.removeChild(renderer.domElement)
+      }
     }
   }, [])
 
   return (
     <div
       ref={containerRef}
-      className="absolute inset-0 z-0 opacity-70 mix-blend-normal dark:opacity-40 dark:mix-blend-screen"
+      className="pointer-events-none absolute inset-0 z-0 opacity-70 mix-blend-normal dark:opacity-50 dark:mix-blend-screen"
+      style={{ willChange: "transform", transform: "translateZ(0)" }}
     />
   )
 }

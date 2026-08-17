@@ -130,50 +130,43 @@ export function NgoHome() {
     window.addEventListener("pageshow", handlePageShow)
 
     const ctx = gsap.context(() => {
-      // Scroll trigger for program cards stagger
+      // Scroll trigger for program cards stagger with GPU force3D
       gsap.to(".program-card", {
         scrollTrigger: {
           trigger: ".programs-section",
-          start: "top 80%",
-          end: "top 30%",
-          scrub: 1,
+          start: "top 85%",
+          end: "top 40%",
+          scrub: 0.8,
+          fastScrollEnd: true,
           markers: false,
         },
-        y: -30,
+        y: -24,
         opacity: 1,
+        force3D: true,
       })
 
-      // Parallax effect on journey section
+      // Parallax effect on journey section with GPU acceleration
       gsap.to(".journey-item", {
         scrollTrigger: {
           trigger: ".journey-section",
-          start: "top center",
-          end: "bottom center",
-          scrub: 2,
+          start: "top 80%",
+          end: "bottom 30%",
+          scrub: 1.2,
+          fastScrollEnd: true,
           markers: false,
         },
-        y: (index) => (index % 2 === 0 ? 60 : -60),
+        y: (index) => (index % 2 === 0 ? 40 : -40),
+        force3D: true,
       })
 
-      // Enhanced glow pulse animation
-      gsap.to(".surface-card-glow", {
-        duration: 3,
-        // cast to any to satisfy GSAP's keyframe-like array usage in TS
-        boxShadow: ([
-          "0 0 20px rgba(193, 154, 95, 0.2), 0 8px 32px rgba(193, 154, 95, 0.1)",
-          "0 0 40px rgba(193, 154, 95, 0.4), 0 8px 32px rgba(193, 154, 95, 0.2)",
-          "0 0 20px rgba(193, 154, 95, 0.2), 0 8px 32px rgba(193, 154, 95, 0.1)",
-        ] as unknown) as any,
-        repeat: -1,
-      })
-
-      // Floating animation for cards
+      // Hardware-accelerated floating animation for mission card
       gsap.to(".floating-card", {
-        duration: 4,
-        y: -12,
+        duration: 3.5,
+        y: -10,
         repeat: -1,
         yoyo: true,
         ease: "sine.inOut",
+        force3D: true,
       })
     }, sectionRef)
 
@@ -287,17 +280,20 @@ export function NgoHome() {
         >
           <motion.div
             animate={{ y: [0, -8, 0] }}
-            transition={{ repeat: Number.POSITIVE_INFINITY, duration: 3.8 }}
+            transition={{ repeat: Number.POSITIVE_INFINITY, duration: 3.8, ease: "easeInOut" }}
+            style={{ willChange: "transform", transform: "translateZ(0)" }}
             className="absolute -left-14 -top-8 h-32 w-32 rounded-full bg-[color:color-mix(in_oklab,var(--brand)_28%,transparent)] blur-2xl"
           />
           <motion.div
             animate={{ y: [0, 6, 0] }}
-            transition={{ repeat: Number.POSITIVE_INFINITY, duration: 4.1 }}
+            transition={{ repeat: Number.POSITIVE_INFINITY, duration: 4.1, ease: "easeInOut" }}
+            style={{ willChange: "transform", transform: "translateZ(0)" }}
             className="absolute left-12 top-24 h-24 w-24 rounded-full bg-[color:color-mix(in_oklab,var(--brand-warm)_30%,transparent)] blur-2xl"
           />
           <motion.div
             animate={{ y: [0, 10, 0] }}
-            transition={{ repeat: Number.POSITIVE_INFINITY, duration: 4.5 }}
+            transition={{ repeat: Number.POSITIVE_INFINITY, duration: 4.5, ease: "easeInOut" }}
+            style={{ willChange: "transform", transform: "translateZ(0)" }}
             className="absolute -bottom-10 right-0 h-40 w-40 rounded-full bg-[color:color-mix(in_oklab,var(--brand-soft)_50%,transparent)] blur-3xl"
           />
 
